@@ -1,10 +1,23 @@
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { INITIAL_TASKS } from '../data/tasks.js';
-import { generateTaskId } from '../utils/formatters.js';
+import { getMaxTaskNumber } from '../utils/formatters.js';
 
 const TaskContext = createContext(null);
 const TASKS_STORAGE_KEY = 'taskflow_tasks_v1';
-const ACCESS_STORAGE_KEY = 'taskflow_demo_access_v1';
+
+function isValidTaskRecord(item) {
+  return (
+    item &&
+    typeof item === 'object' &&
+    typeof item.id === 'string' &&
+    typeof item.header === 'string' &&
+    typeof item.description === 'string' &&
+    typeof item.priority === 'string' &&
+    typeof item.category === 'string' &&
+    typeof item.dueDate === 'string' &&
+    typeof item.status === 'string'
+  );
+}
 
 export function TaskProvider({ children }) {
   const [tasks, setTasks] = useState(() => {
@@ -12,7 +25,9 @@ export function TaskProvider({ children }) {
       const saved = localStorage.getItem(TASKS_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
+        if (Array.isArray(parsed) && parsed.every(isValidTaskRecord)) {
+          return parsed;
+        }
       }
     } catch {
       // ignore storage errors
@@ -20,15 +35,7 @@ export function TaskProvider({ children }) {
     return INITIAL_TASKS;
   });
 
-  // Basic access flag for Assignment 6 ProtectedRoute demonstration
-  const [hasAccess, setHasAccess] = useState(() => {
-    try {
-      const saved = localStorage.getItem(ACCESS_STORAGE_KEY);
-      return saved === null ? true : saved === 'true';
-    } catch {
-      return true;
-    }
-  });
+  const nextTaskNumRef = useRef(getMaxTaskNumber(tasks));
 
   useEffect(() => {
     try {
@@ -38,18 +45,11 @@ export function TaskProvider({ children }) {
     }
   }, [tasks]);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(ACCESS_STORAGE_KEY, String(hasAccess));
-    } catch {
-      // ignore storage errors
-    }
-  }, [hasAccess]);
-
   const value = useMemo(() => {
     const addTask = (payload) => {
+      nextTaskNumRef.current += 1;
       const newTask = {
-        id: generateTaskId(tasks),
+        id: `TSK-${nextTaskNumRef.current}`,
         header: payload.header.trim(),
         description: payload.description.trim(),
         priority: payload.priority,
@@ -74,21 +74,14 @@ export function TaskProvider({ children }) {
 
     const getTaskById = (id) => tasks.find((task) => task.id === id) || null;
 
-    const resetDemoTasks = () => {
-      setTasks(INITIAL_TASKS);
-    };
-
     return {
       tasks,
-      hasAccess,
-      setHasAccess,
       addTask,
       updateTask,
       deleteTask,
       getTaskById,
-      resetDemoTasks,
     };
-  }, [tasks, hasAccess]);
+  }, [tasks]);
 
   return <TaskContext.Provider value={value}>{children}</TaskContext.Provider>;
 }

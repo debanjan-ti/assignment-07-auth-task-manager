@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import {
   createSimulatedJwt,
   decodeSimulatedJwt,
@@ -71,6 +71,42 @@ export function AuthProvider({ children }) {
     }
   });
 
+  const logout = useCallback(() => {
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+      sessionStorage.removeItem(TOKEN_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    setSession({ token: null, user: null, storageType: null });
+  }, []);
+
+  // Actively expire session when the JWT exp timestamp passes or tab regains focus
+  useEffect(() => {
+    if (!session.token) return undefined;
+
+    const verify = () => {
+      if (!isTokenValid(session.token)) {
+        logout();
+      }
+    };
+
+    const decoded = decodeSimulatedJwt(session.token);
+    const msLeft = decoded?.payload?.exp
+      ? Math.max(0, decoded.payload.exp * 1000 - Date.now())
+      : 0;
+    const cappedDelay = Math.min(msLeft, 2147483000);
+    const timer = setTimeout(verify, cappedDelay);
+
+    document.addEventListener('visibilitychange', verify);
+    window.addEventListener('focus', verify);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', verify);
+      window.removeEventListener('focus', verify);
+    };
+  }, [session.token, logout]);
+
   const value = useMemo(() => {
     const login = ({ username, password, rememberMe }) => {
       const cleanUser = username.trim().toLowerCase();
@@ -83,7 +119,8 @@ export function AuthProvider({ children }) {
       if (!matched) {
         return {
           ok: false,
-          error: 'Invalid username or password. Use one of the demo accounts listed on this page.',
+          error:
+            'Invalid username or password. Use one of the demo accounts listed on this page.',
         };
       }
 
@@ -91,7 +128,7 @@ export function AuthProvider({ children }) {
         expiresInHours: rememberMe ? 168 : 2,
       });
       const decoded = decodeSimulatedJwt(token);
-      const storageType = rememberMe ? 'localStorage' : 'sessionStorage';
+      let storageType = 'memory';
 
       try {
         localStorage.removeItem(TOKEN_KEY);
@@ -100,13 +137,15 @@ export function AuthProvider({ children }) {
           localStorage.setItem(TOKEN_KEY, token);
           localStorage.setItem(REMEMBERED_USER_KEY, matched.username);
           setRememberedUsername(matched.username);
+          storageType = 'localStorage';
         } else {
           sessionStorage.setItem(TOKEN_KEY, token);
           localStorage.removeItem(REMEMBERED_USER_KEY);
           setRememberedUsername('');
+          storageType = 'sessionStorage';
         }
       } catch {
-        // ignore storage errors
+        storageType = 'memory';
       }
 
       setSession({
@@ -118,27 +157,19 @@ export function AuthProvider({ children }) {
       return { ok: true, user: decoded.payload };
     };
 
-    const logout = () => {
-      try {
-        localStorage.removeItem(TOKEN_KEY);
-        sessionStorage.removeItem(TOKEN_KEY);
-      } catch {
-        // ignore storage errors
-      }
-      setSession({ token: null, user: null, storageType: null });
-    };
+    const validNow = Boolean(session.token && session.user && isTokenValid(session.token));
 
     return {
-      token: session.token,
-      user: session.user,
-      storageType: session.storageType,
+      token: validNow ? session.token : null,
+      user: validNow ? session.user : null,
+      storageType: validNow ? session.storageType : null,
       rememberedUsername,
-      isAuthenticated: Boolean(session.token && session.user),
-      decodedToken: session.token ? decodeSimulatedJwt(session.token) : null,
+      isAuthenticated: validNow,
+      decodedToken: validNow ? decodeSimulatedJwt(session.token) : null,
       login,
       logout,
     };
-  }, [session, rememberedUsername]);
+  }, [session, rememberedUsername, logout]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

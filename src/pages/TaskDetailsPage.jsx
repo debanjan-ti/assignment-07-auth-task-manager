@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useTasks } from '../context/TaskContext.jsx';
 import { CATEGORIES, PRIORITIES, STATUSES } from '../data/tasks.js';
@@ -13,6 +13,12 @@ function TaskDetailsPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(null);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    setIsEditing(false);
+    setDraft(null);
+    setError('');
+  }, [id]);
 
   if (!task) {
     return (
@@ -55,6 +61,7 @@ function TaskDetailsPage() {
   };
 
   const handleDelete = () => {
+    if (!window.confirm(`Delete "${task.header}" (${task.id})?`)) return;
     deleteTask(task.id);
     navigate('/tasks');
   };
@@ -91,7 +98,7 @@ function TaskDetailsPage() {
 
       {isEditing && draft ? (
         <form className="panel form-panel" onSubmit={handleSave}>
-          {error && <p className="alert-error">{error}</p>}
+          {error && <p className="alert-error" role="alert">{error}</p>}
           <div className="form-grid">
             <div className="form-field form-full">
               <label htmlFor="edit-header">Task Header</label>
@@ -170,7 +177,11 @@ function TaskDetailsPage() {
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => setIsEditing(false)}
+              onClick={() => {
+                setIsEditing(false);
+                setDraft(null);
+                setError('');
+              }}
             >
               Cancel
             </button>
@@ -192,6 +203,7 @@ function TaskDetailsPage() {
                   <button
                     key={status}
                     type="button"
+                    aria-pressed={task.status === status}
                     className={
                       task.status === status
                         ? 'btn btn-sm btn-primary'

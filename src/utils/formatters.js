@@ -4,19 +4,23 @@ const MONTHS = [
 ];
 
 export function formatDueDate(dateStr) {
-  if (!dateStr) return '—';
+  if (typeof dateStr !== 'string' || !dateStr) return '—';
   const parts = dateStr.split('-');
   if (parts.length !== 3) return dateStr;
-  const [year, month, day] = parts;
-  const monthLabel = MONTHS[Number(month) - 1];
-  if (!monthLabel) return dateStr;
-  return `${Number(day)} ${monthLabel} ${year}`;
+  const year = Number(parts[0]);
+  const month = Number(parts[1]);
+  const day = Number(parts[2]);
+  const monthLabel = MONTHS[month - 1];
+  if (!monthLabel || !Number.isInteger(year) || !Number.isInteger(day) || day < 1 || day > 31) {
+    return dateStr;
+  }
+  return `${day} ${monthLabel} ${year}`;
 }
 
 export function formatDateTime(isoStr) {
   if (!isoStr) return '—';
   const date = new Date(isoStr);
-  if (Number.isNaN(date.getTime())) return isoStr;
+  if (Number.isNaN(date.getTime())) return String(isoStr);
   const day = date.getDate();
   const month = MONTHS[date.getMonth()];
   const year = date.getFullYear();
@@ -27,13 +31,12 @@ export function formatDateTime(isoStr) {
   return `${day} ${month} ${year}, ${hour12}:${minutes} ${period}`;
 }
 
-export function generateTaskId(tasks) {
-  const maxNum = tasks.reduce((max, task) => {
-    const match = String(task.id).match(/(\d+)$/);
+export function getMaxTaskNumber(tasks) {
+  return tasks.reduce((max, task) => {
+    const match = String(task?.id || '').match(/(\d+)$/);
     const num = match ? Number(match[1]) : 100;
     return Math.max(max, num);
   }, 100);
-  return `TSK-${maxNum + 1}`;
 }
 
 export function getTodayInputValue() {

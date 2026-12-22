@@ -52,7 +52,12 @@ function TaskCard({ task, onStatusChange, onDelete }) {
         <button
           type="button"
           className="btn btn-sm btn-danger-ghost"
-          onClick={() => onDelete(task.id)}
+          aria-label={`Delete ${task.header}`}
+          onClick={() => {
+            if (window.confirm(`Delete "${task.header}" (${task.id})?`)) {
+              onDelete(task.id);
+            }
+          }}
         >
           Delete
         </button>

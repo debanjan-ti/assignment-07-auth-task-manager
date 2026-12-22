@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 
@@ -9,17 +9,45 @@ function formatUnix(unixSec) {
 
 function SessionPage() {
   const { token, decodedToken, storageType, user, logout } = useAuth();
-  const [copied, setCopied] = useState(false);
+  const [copyStatus, setCopyStatus] = useState('idle'); // 'idle' | 'copied' | 'error'
+  const timerRef = useRef(null);
   const navigate = useNavigate();
 
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, []);
+
   const handleCopy = async () => {
+    if (timerRef.current) clearTimeout(timerRef.current);
+    let ok = false;
     try {
-      await navigator.clipboard.writeText(token);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1800);
+      if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(token);
+        ok = true;
+      }
     } catch {
-      setCopied(false);
+      ok = false;
     }
+
+    if (!ok) {
+      try {
+        const temp = document.createElement('textarea');
+        temp.value = token;
+        temp.style.position = 'fixed';
+        temp.style.opacity = '0';
+        document.body.appendChild(temp);
+        temp.select();
+        ok = document.execCommand('copy');
+        document.body.removeChild(temp);
+      } catch {
+        ok = false;
+      }
+    }
+
+    setCopyStatus(ok ? 'copied' : 'error');
+    timerRef.current = setTimeout(() => setCopyStatus('idle'), 2000);
   };
 
   const handleLogout = () => {
@@ -58,7 +86,9 @@ function SessionPage() {
           <span className="kpi-note">
             {storageType === 'localStorage'
               ? 'Remember User enabled'
-              : 'Session-only login'}
+              : storageType === 'sessionStorage'
+              ? 'Session-only login'
+              : 'In-memory fallback'}
           </span>
         </div>
         <div className="kpi-card">
@@ -74,8 +104,19 @@ function SessionPage() {
         <div className="panel-header">
           <h2>Raw Simulated JWT Token</h2>
           <button type="button" className="btn btn-sm btn-secondary" onClick={handleCopy}>
-            {copied ? 'Copied!' : 'Copy Token'}
+            {copyStatus === 'copied'
+              ? 'Copied!'
+              : copyStatus === 'error'
+              ? 'Copy failed'
+              : 'Copy Token'}
           </button>
+        </div>
+        <div className="sr-only" role="status" aria-live="polite">
+          {copyStatus === 'copied'
+            ? 'Token copied to clipboard'
+            : copyStatus === 'error'
+            ? 'Failed to copy token'
+            : ''}
         </div>
         <pre className="jwt-raw">{token}</pre>
         <p className="jwt-disclaimer">

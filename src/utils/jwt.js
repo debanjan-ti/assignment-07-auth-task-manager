@@ -61,7 +61,12 @@ export function decodeSimulatedJwt(token) {
 
 export function isTokenValid(token) {
   const decoded = decodeSimulatedJwt(token);
-  if (!decoded || !decoded.payload?.exp) return false;
+  if (!decoded || typeof decoded.payload?.exp !== 'number' || !Number.isFinite(decoded.payload.exp)) {
+    return false;
+  }
+  const parts = token.split('.');
+  const expectedSig = createDemoSignature(`${parts[0]}.${parts[1]}`);
+  if (parts[2] !== expectedSig) return false;
   const nowSec = Math.floor(Date.now() / 1000);
   return decoded.payload.exp > nowSec;
 }

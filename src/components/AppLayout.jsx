@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { useTasks } from '../context/TaskContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
@@ -8,11 +8,30 @@ function AppLayout() {
   const { user, storageType, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const navigate = useNavigate();
+  const menuBtnRef = useRef(null);
 
-  const openCount = tasks.filter((t) => t.status !== 'Closed').length;
+  const totalCount = tasks.length;
   const closedCount = tasks.filter((t) => t.status === 'Closed').length;
 
   const closeSidebar = () => setSidebarOpen(false);
+
+  useEffect(() => {
+    if (!sidebarOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        setSidebarOpen(false);
+        menuBtnRef.current?.focus();
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [sidebarOpen]);
 
   const handleLogout = () => {
     logout();
@@ -35,7 +54,10 @@ function AppLayout() {
         />
       )}
 
-      <aside className={sidebarOpen ? 'sidebar open' : 'sidebar'}>
+      <aside
+        id="workspace-sidebar"
+        className={sidebarOpen ? 'sidebar open' : 'sidebar'}
+      >
         <div className="sidebar-brand">
           <div className="brand-badge" aria-hidden="true">TF</div>
           <div>
@@ -69,7 +91,7 @@ function AppLayout() {
             onClick={closeSidebar}
           >
             <span>All Tasks</span>
-            <span className="nav-count">{openCount}</span>
+            <span className="nav-count">{totalCount}</span>
           </NavLink>
           <NavLink
             to="/tasks/add"
@@ -124,8 +146,11 @@ function AppLayout() {
       <div className="workspace-main">
         <header className="topbar">
           <button
+            ref={menuBtnRef}
             type="button"
             className="menu-btn"
+            aria-expanded={sidebarOpen}
+            aria-controls="workspace-sidebar"
             aria-label="Open navigation menu"
             onClick={() => setSidebarOpen(true)}
           >

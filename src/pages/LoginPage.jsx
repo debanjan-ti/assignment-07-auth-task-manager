@@ -130,6 +130,9 @@ function LoginPage() {
               id="login-username"
               type="text"
               autoComplete="username"
+              aria-required="true"
+              aria-invalid={Boolean(fieldErrors.username)}
+              aria-describedby={fieldErrors.username ? 'err-login-user' : undefined}
               placeholder="Enter username (e.g. debanjan)"
               value={username}
               onChange={(event) => {
@@ -142,7 +145,9 @@ function LoginPage() {
               className={fieldErrors.username ? 'input-invalid' : ''}
             />
             {fieldErrors.username && (
-              <span className="error-text">{fieldErrors.username}</span>
+              <span id="err-login-user" className="error-text" role="alert">
+                {fieldErrors.username}
+              </span>
             )}
           </div>
 
@@ -152,6 +157,8 @@ function LoginPage() {
               <button
                 type="button"
                 className="toggle-pw-btn"
+                aria-pressed={showPassword}
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
                 onClick={() => setShowPassword((prev) => !prev)}
               >
                 {showPassword ? 'Hide' : 'Show'}
@@ -161,6 +168,9 @@ function LoginPage() {
               id="login-password"
               type={showPassword ? 'text' : 'password'}
               autoComplete="current-password"
+              aria-required="true"
+              aria-invalid={Boolean(fieldErrors.password)}
+              aria-describedby={fieldErrors.password ? 'err-login-pw' : undefined}
               placeholder="Enter password"
               value={password}
               onChange={(event) => {
@@ -173,11 +183,13 @@ function LoginPage() {
               className={fieldErrors.password ? 'input-invalid' : ''}
             />
             {fieldErrors.password && (
-              <span className="error-text">{fieldErrors.password}</span>
+              <span id="err-login-pw" className="error-text" role="alert">
+                {fieldErrors.password}
+              </span>
             )}
 
-            <div className="strength-box" aria-live="polite">
-              <div className="strength-header">
+            <div className="strength-box">
+              <div className="strength-header" aria-live="polite">
                 <span>Password strength</span>
                 <strong className={`strength-text-${strength.tone}`}>
                   {strength.label}
@@ -196,6 +208,7 @@ function LoginPage() {
                     className={rule.met ? 'rule-met' : 'rule-pending'}
                   >
                     <span aria-hidden="true">{rule.met ? '✓' : '○'}</span>{' '}
+                    <span className="sr-only">{rule.met ? 'Met:' : 'Missing:'} </span>
                     {rule.label}
                   </li>
                 ))}
